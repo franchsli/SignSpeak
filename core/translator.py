@@ -241,6 +241,11 @@ class SignLanguageTranslator:
         if self.text_corrector:
             self.text_corrector.close_language_tool()
 
+        for processor in self.loaded_mediapipe_processors.values():
+            processor.close()
+        self.loaded_mediapipe_processors = {}
+        self.processor = None
+
     def _display_translation(self, frame: NDArray, translation: str):
         """Shows the current frame with the given translation.
 
