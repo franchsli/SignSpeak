@@ -242,7 +242,7 @@ class SignLanguageTranslator:
             self.text_corrector.close_language_tool()
 
         for processor in self.loaded_mediapipe_processors.values():
-            processor.close()
+            processor.model.close()
         self.loaded_mediapipe_processors = {}
         self.processor = None
 
