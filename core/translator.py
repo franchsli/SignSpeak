@@ -4,7 +4,7 @@ from numpy import amax, argmax, array, newaxis
 from numpy.typing import NDArray
 from PIL import Image, ImageDraw, ImageFont
 
-from .processor import MediaPipeProcessor
+from .processor import MediaPipeProcessor, ProcessorMode
 from .text_corrector import TextCorrector
 
 
@@ -29,6 +29,7 @@ class SignLanguageTranslator:
         if self.text_corrector and self.text_corrector.language_tool:
             self.text_corrector.language_tool.check("a")
         self.loaded_models = {}
+        self.loaded_mediapipe_processors = {}
         self.video_confidence_threshold = 0.7
         self.image_confidence_threshold = 0.7
 
@@ -61,7 +62,7 @@ class SignLanguageTranslator:
         # set the parameter to true if the webcam is being translated
         display_in_real_time = True if video_input == 0 else display_in_real_time
         # Initialize the variables needed
-        self.processor = MediaPipeProcessor(self.mediapipe_confidence)
+        self.processor = self._get_mediapipe_processor(ProcessorMode.HOLISTIC)
         prediction_model, prediction_model_signs = self.get_model(model_name)
         keypoints, last_prediction = [], ""
         prediction_history = []
@@ -162,7 +163,7 @@ class SignLanguageTranslator:
 
         NOTE: This method only translates to letters given that no static signs mean words or concepts.
         """
-        self.processor = MediaPipeProcessor(self.mediapipe_confidence, "hands")
+        self.processor = self._get_mediapipe_processor(ProcessorMode.HANDS)
         prediction_model, prediction_model_signs = self.get_model(model_name)
         print(f"Processing image in: {image_path}")
         frame = cv.imread(image_path)
@@ -218,11 +219,32 @@ class SignLanguageTranslator:
                 f"Model '{model_name}' isn't loaded. Load it first and try again."
             )
 
+    def _get_mediapipe_processor(self, processor_mode: ProcessorMode) -> MediaPipeProcessor:
+        """Returns the MediaPipeProcessor stored with the given mode if found.
+        If it isn't found, it'll be created, stored for later use and returned.
+
+        Args:
+            processor_mode (ProcessorMode): Either HANDS or HOLISTIC.
+
+        Returns:
+            MediaPipeProcessor: The MediaPipeProcessor with the desired mode.
+        """
+        if processor_mode not in self.loaded_mediapipe_processors:
+            processor = MediaPipeProcessor(self.mediapipe_confidence, processor_mode)
+            self.loaded_mediapipe_processors[processor_mode] = processor
+
+        return self.loaded_mediapipe_processors[processor_mode]
+    
     def close(self):
         """Closes the translator by doing cleanup operations."""
         self.loaded_models = {}
         if self.text_corrector:
             self.text_corrector.close_language_tool()
+
+        for processor in self.loaded_mediapipe_processors.values():
+            processor.model.close()
+        self.loaded_mediapipe_processors = {}
+        self.processor = None
 
     def _display_translation(self, frame: NDArray, translation: str):
         """Shows the current frame with the given translation.
